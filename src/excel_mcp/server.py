@@ -479,6 +479,265 @@ def validate_excel_range(
         raise
 
 @mcp.tool()
+def batch_process_excel_data(
+    filepath: str,
+    sheet_name: str,
+    operations: List[Dict],
+    save_intervals: int = 100
+) -> str:
+    """批量处理Excel数据，提高大数据集的性能。
+    
+    Args:
+        filepath: Excel文件路径
+        sheet_name: 工作表名称
+        operations: 操作列表，每个操作是一个字典，包含 'type' 和其他相关参数
+                  支持的操作类型: 'filter', 'transform', 'aggregate', 'sort'
+        save_intervals: 每处理多少操作保存一次，提高大数据处理的可靠性
+    """
+    try:
+        full_path = get_excel_path(filepath)
+        from excel_mcp.data import batch_process_data
+        result = batch_process_data(
+            full_path,
+            sheet_name,
+            operations,
+            save_intervals
+        )
+        return f"Batch processing completed. Original rows: {result['original_row_count']}, Final rows: {result['final_row_count']}"
+    except (ValidationError, DataError) as e:
+        return f"Error: {str(e)}"
+    except Exception as e:
+        logger.error(f"Error batch processing data: {e}")
+        raise
+
+@mcp.tool()
+def convert_excel_format(
+    input_filepath: str,
+    output_filepath: str,
+    output_format: str,
+    sheet_name: str = None,
+    encoding: str = 'utf-8'
+) -> str:
+    """将Excel文件转换为其他格式，如CSV、JSON、HTML等。
+    
+    Args:
+        input_filepath: 输入Excel文件路径
+        output_filepath: 输出文件路径
+        output_format: 输出格式 ('csv', 'json', 'html', 'parquet', 'feather')
+        sheet_name: 要转换的工作表名称，默认为None（转换所有工作表）
+        encoding: 输出文件编码
+    """
+    try:
+        full_input_path = get_excel_path(input_filepath)
+        # 对于输出路径，使用绝对路径检查
+        if not os.path.isabs(output_filepath):
+            full_output_path = os.path.join(EXCEL_FILES_PATH, output_filepath)
+        else:
+            full_output_path = output_filepath
+            
+        from excel_mcp.data import convert_format
+        result = convert_format(
+            full_input_path,
+            full_output_path,
+            output_format,
+            sheet_name,
+            encoding
+        )
+        
+        if "output_files" in result:
+            return f"Converted to {output_format.upper()} format: {', '.join(result['output_files'])}"
+        else:
+            return f"Converted to {output_format.upper()} format: {result['output_file']}"
+    except (ValidationError, DataError) as e:
+        return f"Error: {str(e)}"
+    except Exception as e:
+        logger.error(f"Error converting format: {e}")
+        raise
+
+@mcp.tool()
+def analyze_excel_data(
+    filepath: str,
+    sheet_name: str,
+    data_range: str = None,
+    analysis_type: str = "summary"
+) -> str:
+    """对Excel数据进行统计分析，支持基本统计、相关性分析等。
+    
+    Args:
+        filepath: Excel文件路径
+        sheet_name: 工作表名称
+        data_range: 数据范围，如"A1:C10"，默认为整个表格
+        analysis_type: 分析类型，可选值为"summary", "correlation", "histogram", "pivot"
+    """
+    try:
+        full_path = get_excel_path(filepath)
+        import pandas as pd
+        import numpy as np
+        import json
+        
+        # 读取Excel数据
+        if data_range:
+            from excel_mcp.data import read_excel_range
+            data = read_excel_range(full_path, sheet_name, data_range.split(':')[0], data_range.split(':')[1] if ':' in data_range else None)
+            df = pd.DataFrame(data)
+        else:
+            df = pd.read_excel(full_path, sheet_name=sheet_name)
+        
+        # 根据分析类型执行不同的分析
+        if analysis_type == "summary":
+            # 基本统计分析
+            numeric_cols = df.select_dtypes(include=[np.number]).columns
+            if len(numeric_cols) == 0:
+                return "No numeric columns found for summary analysis"
+                
+            summary = df[numeric_cols].describe().to_dict()
+            return json.dumps(summary, indent=2)
+            
+        elif analysis_type == "correlation":
+            # 相关性分析
+            numeric_cols = df.select_dtypes(include=[np.number]).columns
+            if len(numeric_cols) < 2:
+                return "Need at least 2 numeric columns for correlation analysis"
+                
+            corr = df[numeric_cols].corr().to_dict()
+            return json.dumps(corr, indent=2)
+            
+        elif analysis_type == "histogram":
+            # 直方图分析 (返回数据的分布情况)
+            numeric_cols = df.select_dtypes(include=[np.number]).columns
+            if len(numeric_cols) == 0:
+                return "No numeric columns found for histogram analysis"
+                
+            histograms = {}
+            for col in numeric_cols:
+                hist, bin_edges = np.histogram(df[col].dropna(), bins=10)
+                histograms[str(col)] = {
+                    "counts": hist.tolist(),
+                    "bin_edges": bin_edges.tolist(),
+                    "min": df[col].min(),
+                    "max": df[col].max(),
+                    "mean": df[col].mean(),
+                    "median": df[col].median()
+                }
+            return json.dumps(histograms, indent=2)
+            
+        elif analysis_type == "pivot":
+            # 简单数据透视分析
+            if len(df.columns) < 2:
+                return "Need at least 2 columns for pivot analysis"
+                
+            # 找出分类列和数值列
+            numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+            category_cols = [c for c in df.columns if c not in numeric_cols]
+            
+            if not numeric_cols or not category_cols:
+                return "Need both numeric and categorical columns for pivot analysis"
+                
+            # 使用第一个分类列和第一个数值列创建简单透视表
+            pivot = pd.pivot_table(
+                df, 
+                values=numeric_cols[0],
+                index=category_cols[0],
+                aggfunc=['count', 'mean', 'sum', 'min', 'max']
+            ).to_dict()
+            
+            return json.dumps(pivot, indent=2)
+        else:
+            return f"Unsupported analysis type: {analysis_type}"
+    
+    except Exception as e:
+        logger.error(f"Error analyzing data: {e}")
+        return f"Error: {str(e)}"
+
+@mcp.tool()
+def batch_apply_excel_formulas(
+    filepath: str,
+    sheet_name: str,
+    formulas: List[Dict[str, str]]
+) -> str:
+    """批量应用多个公式到不同单元格，提高性能。
+    
+    Args:
+        filepath: Excel文件路径
+        sheet_name: 工作表名称
+        formulas: 公式列表，每个元素是包含cell和formula键的字典
+    """
+    try:
+        full_path = get_excel_path(filepath)
+        from excel_mcp.calculations import batch_apply_formulas
+        result = batch_apply_formulas(full_path, sheet_name, formulas)
+        return f"Successfully applied {result['applied_count']} formulas, {result['failed_count']} failed"
+    except (ValidationError, CalculationError) as e:
+        return f"Error: {str(e)}"
+    except Exception as e:
+        logger.error(f"Error batch applying formulas: {e}")
+        raise
+
+@mcp.tool()
+def apply_array_excel_formula(
+    filepath: str,
+    sheet_name: str,
+    start_cell: str,
+    end_cell: str,
+    formula: str
+) -> str:
+    """将数组公式应用到单元格区域。
+    
+    Args:
+        filepath: Excel文件路径
+        sheet_name: 工作表名称
+        start_cell: 开始单元格
+        end_cell: 结束单元格
+        formula: 数组公式
+    """
+    try:
+        full_path = get_excel_path(filepath)
+        from excel_mcp.calculations import apply_array_formula
+        result = apply_array_formula(full_path, sheet_name, start_cell, end_cell, formula)
+        return result["message"]
+    except (ValidationError, CalculationError) as e:
+        return f"Error: {str(e)}"
+    except Exception as e:
+        logger.error(f"Error applying array formula: {e}")
+        raise
+
+@mcp.tool()
+def calculate_with_pandas_excel(
+    filepath: str,
+    sheet_name: str,
+    range_ref: str,
+    operation: str,
+    output_cell: str = None
+) -> str:
+    """使用pandas进行高性能计算，支持sum, mean, max, min, count, corr等操作。
+    
+    Args:
+        filepath: Excel文件路径
+        sheet_name: 工作表名称
+        range_ref: 数据范围引用，如"A1:C10"
+        operation: 执行的操作，如"sum", "mean", "max", "min", "count", "corr"
+        output_cell: 将结果输出到的单元格，可选
+    """
+    try:
+        full_path = get_excel_path(filepath)
+        from excel_mcp.calculations import calculate_with_pandas
+        result = calculate_with_pandas(full_path, sheet_name, range_ref, operation, output_cell)
+        
+        if isinstance(result["result"], dict):
+            # 对于字典结果（如相关性），格式化输出
+            import json
+            result_str = json.dumps(result["result"], indent=2)
+            return f"Calculated {operation} on range {range_ref}:\n{result_str}"
+        else:
+            # 对于单个值结果
+            return f"Calculated {operation} on range {range_ref}: {result['result']}"
+    except (ValidationError, CalculationError) as e:
+        return f"Error: {str(e)}"
+    except Exception as e:
+        logger.error(f"Error calculating with pandas: {e}")
+        raise
+
+@mcp.tool()
 def process_excel_from_url(url: str, operation: str, operation_params: Dict[str, Any]) -> str:
     """Download Excel file from URL, process it with specified operation, and upload back to server.
     
