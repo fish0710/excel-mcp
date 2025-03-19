@@ -57,11 +57,11 @@ os.makedirs(EXCEL_FILES_PATH, exist_ok=True)
 mcp = FastMCP(
     "excel-mcp",
     version="0.1.0",
-    description="Excel MCP Server for manipulating Excel files",
+    description="Excel MCP 服务器，用于处理Excel文件",
     dependencies=["openpyxl>=3.1.2"],
     env_vars={
         "EXCEL_FILES_PATH": {
-            "description": "Path to Excel files directory",
+            "description": "Excel文件存储路径",
             "required": False,
             "default": EXCEL_FILES_PATH
         }
@@ -69,13 +69,13 @@ mcp = FastMCP(
 )
 
 def get_excel_path(filename: str) -> str:
-    """Get full path to Excel file.
+    """获取Excel文件的完整路径。
     
     Args:
-        filename: Name of Excel file
+        filename: Excel文件名
         
     Returns:
-        Full path to Excel file
+        Excel文件的完整路径
     """
     # If filename is already an absolute path, return it
     if os.path.isabs(filename):
@@ -91,22 +91,22 @@ def apply_formula(
     cell: str,
     formula: str,
 ) -> str:
-    """Apply Excel formula to cell."""
+    """将Excel公式应用到单元格。"""
     try:
         full_path = get_excel_path(filepath)
         # First validate the formula
         validation = validate_formula_impl(full_path, sheet_name, cell, formula)
         if isinstance(validation, dict) and "error" in validation:
-            return f"Error: {validation['error']}"
+            return f"错误: {validation['error']}"
             
         # If valid, apply the formula
         from excel_mcp.calculations import apply_formula as apply_formula_impl
         result = apply_formula_impl(full_path, sheet_name, cell, formula)
         return result["message"]
     except (ValidationError, CalculationError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error applying formula: {e}")
+        logger.error(f"应用公式时出错: {e}")
         raise
 
 @mcp.tool()
@@ -116,15 +116,15 @@ def validate_formula_syntax(
     cell: str,
     formula: str,
 ) -> str:
-    """Validate Excel formula syntax without applying it."""
+    """验证Excel公式语法，不实际应用它。"""
     try:
         full_path = get_excel_path(filepath)
         result = validate_formula_impl(full_path, sheet_name, cell, formula)
         return result["message"]
     except (ValidationError, CalculationError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error validating formula: {e}")
+        logger.error(f"验证公式时出错: {e}")
         raise
 
 @mcp.tool()
@@ -148,7 +148,7 @@ def format_range(
     protection: Dict[str, Any] = None,
     conditional_format: Dict[str, Any] = None
 ) -> str:
-    """Apply formatting to a range of cells."""
+    """对单元格区域应用格式化。"""
     try:
         full_path = get_excel_path(filepath)
         from excel_mcp.formatting import format_range as format_range_func
@@ -173,11 +173,11 @@ def format_range(
             protection=protection,
             conditional_format=conditional_format
         )
-        return "Range formatted successfully"
+        return "区域格式化成功"
     except (ValidationError, FormattingError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error formatting range: {e}")
+        logger.error(f"格式化区域时出错: {e}")
         raise
 
 @mcp.tool()
@@ -188,18 +188,18 @@ def read_data_from_excel(
     end_cell: str = None,
     preview_only: bool = False
 ) -> str:
-    """Read data from Excel worksheet."""
+    """从Excel工作表读取数据。"""
     try:
         full_path = get_excel_path(filepath)
         from excel_mcp.data import read_excel_range
         result = read_excel_range(full_path, sheet_name, start_cell, end_cell, preview_only)
         if not result:
-            return "No data found in specified range"
+            return "在指定范围内未找到数据"
         # Convert the list of dicts to a formatted string
         data_str = "\n".join([str(row) for row in result])
         return data_str
     except Exception as e:
-        logger.error(f"Error reading data: {e}")
+        logger.error(f"读取数据时出错: {e}")
         raise
 
 @mcp.tool()
@@ -210,47 +210,47 @@ def write_data_to_excel(
     start_cell: str = "A1",
     write_headers: bool = True,
 ) -> str:
-    """Write data to Excel worksheet."""
+    """向Excel工作表写入数据。"""
     try:
         full_path = get_excel_path(filepath)
         result = write_data(full_path, sheet_name, data, start_cell, write_headers)
         return result["message"]
     except (ValidationError, DataError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error writing data: {e}")
+        logger.error(f"写入数据时出错: {e}")
         raise
 
 @mcp.tool()
 def create_workbook(filepath: str, upload: bool = True) -> str:
-    """Create new Excel workbook and optionally upload it to file server."""
+    """创建新的Excel工作簿，并可选择上传到文件服务器。"""
     try:
         full_path = get_excel_path(filepath)
         from excel_mcp.workbook import create_workbook as create_workbook_impl
         result = create_workbook_impl(full_path, upload=upload)
         
         if upload and "file_url" in result:
-            return f"Created workbook at {full_path} and uploaded to {result['file_url']}"
+            return f"已在 {full_path} 创建工作簿并上传到 {result['file_url']}"
         else:
-            return f"Created workbook at {full_path}"
+            return f"已在 {full_path} 创建工作簿"
     except WorkbookError as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error creating workbook: {e}")
+        logger.error(f"创建工作簿时出错: {e}")
         raise
 
 @mcp.tool()
 def create_worksheet(filepath: str, sheet_name: str) -> str:
-    """Create new worksheet in workbook."""
+    """在工作簿中创建新的工作表。"""
     try:
         full_path = get_excel_path(filepath)
         from excel_mcp.workbook import create_sheet as create_worksheet_impl
         result = create_worksheet_impl(full_path, sheet_name)
         return result["message"]
     except (ValidationError, WorkbookError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error creating worksheet: {e}")
+        logger.error(f"创建工作表时出错: {e}")
         raise
 
 @mcp.tool()
@@ -264,7 +264,7 @@ def create_chart(
     x_axis: str = "",
     y_axis: str = ""
 ) -> str:
-    """Create chart in worksheet."""
+    """在工作表中创建图表。"""
     try:
         full_path = get_excel_path(filepath)
         result = create_chart_impl(
@@ -279,9 +279,9 @@ def create_chart(
         )
         return result["message"]
     except (ValidationError, ChartError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error creating chart: {e}")
+        logger.error(f"创建图表时出错: {e}")
         raise
 
 @mcp.tool()
@@ -294,7 +294,7 @@ def create_pivot_table(
     columns: List[str] = None,
     agg_func: str = "mean"
 ) -> str:
-    """Create pivot table in worksheet."""
+    """在工作表中创建数据透视表。"""
     try:
         full_path = get_excel_path(filepath)
         result = create_pivot_table_impl(
@@ -308,9 +308,9 @@ def create_pivot_table(
         )
         return result["message"]
     except (ValidationError, PivotError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error creating pivot table: {e}")
+        logger.error(f"创建数据透视表时出错: {e}")
         raise
 
 @mcp.tool()
@@ -319,15 +319,15 @@ def copy_worksheet(
     source_sheet: str,
     target_sheet: str
 ) -> str:
-    """Copy worksheet within workbook."""
+    """在工作簿内复制工作表。"""
     try:
         full_path = get_excel_path(filepath)
         result = copy_sheet(full_path, source_sheet, target_sheet)
         return result["message"]
     except (ValidationError, SheetError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error copying worksheet: {e}")
+        logger.error(f"复制工作表时出错: {e}")
         raise
 
 @mcp.tool()
@@ -335,15 +335,15 @@ def delete_worksheet(
     filepath: str,
     sheet_name: str
 ) -> str:
-    """Delete worksheet from workbook."""
+    """从工作簿中删除工作表。"""
     try:
         full_path = get_excel_path(filepath)
         result = delete_sheet(full_path, sheet_name)
         return result["message"]
     except (ValidationError, SheetError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error deleting worksheet: {e}")
+        logger.error(f"删除工作表时出错: {e}")
         raise
 
 @mcp.tool()
@@ -352,15 +352,15 @@ def rename_worksheet(
     old_name: str,
     new_name: str
 ) -> str:
-    """Rename worksheet in workbook."""
+    """重命名工作簿中的工作表。"""
     try:
         full_path = get_excel_path(filepath)
         result = rename_sheet(full_path, old_name, new_name)
         return result["message"]
     except (ValidationError, SheetError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error renaming worksheet: {e}")
+        logger.error(f"重命名工作表时出错: {e}")
         raise
 
 @mcp.tool()
@@ -368,41 +368,41 @@ def get_workbook_metadata(
     filepath: str,
     include_ranges: bool = False
 ) -> str:
-    """Get metadata about workbook including sheets, ranges, etc."""
+    """获取工作簿的元数据，包括工作表、区域等信息。"""
     try:
         full_path = get_excel_path(filepath)
         result = get_workbook_info(full_path, include_ranges=include_ranges)
         return str(result)
     except WorkbookError as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error getting workbook metadata: {e}")
+        logger.error(f"获取工作簿元数据时出错: {e}")
         raise
 
 @mcp.tool()
 def merge_cells(filepath: str, sheet_name: str, start_cell: str, end_cell: str) -> str:
-    """Merge a range of cells."""
+    """合并单元格区域。"""
     try:
         full_path = get_excel_path(filepath)
         result = merge_range(full_path, sheet_name, start_cell, end_cell)
         return result["message"]
     except (ValidationError, SheetError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error merging cells: {e}")
+        logger.error(f"合并单元格时出错: {e}")
         raise
 
 @mcp.tool()
 def unmerge_cells(filepath: str, sheet_name: str, start_cell: str, end_cell: str) -> str:
-    """Unmerge a range of cells."""
+    """取消合并单元格区域。"""
     try:
         full_path = get_excel_path(filepath)
         result = unmerge_range(full_path, sheet_name, start_cell, end_cell)
         return result["message"]
     except (ValidationError, SheetError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error unmerging cells: {e}")
+        logger.error(f"取消合并单元格时出错: {e}")
         raise
 
 @mcp.tool()
@@ -414,7 +414,7 @@ def copy_range(
     target_start: str,
     target_sheet: str = None
 ) -> str:
-    """Copy a range of cells to another location."""
+    """复制单元格区域到另一个位置。"""
     try:
         full_path = get_excel_path(filepath)
         from excel_mcp.sheet import copy_range_operation
@@ -428,9 +428,9 @@ def copy_range(
         )
         return result["message"]
     except (ValidationError, SheetError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error copying range: {e}")
+        logger.error(f"复制区域时出错: {e}")
         raise
 
 @mcp.tool()
@@ -441,7 +441,7 @@ def delete_range(
     end_cell: str,
     shift_direction: str = "up"
 ) -> str:
-    """Delete a range of cells and shift remaining cells."""
+    """删除单元格区域并移动剩余单元格。"""
     try:
         full_path = get_excel_path(filepath)
         from excel_mcp.sheet import delete_range_operation
@@ -454,9 +454,9 @@ def delete_range(
         )
         return result["message"]
     except (ValidationError, SheetError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error deleting range: {e}")
+        logger.error(f"删除区域时出错: {e}")
         raise
 
 @mcp.tool()
@@ -466,16 +466,16 @@ def validate_excel_range(
     start_cell: str,
     end_cell: str = None
 ) -> str:
-    """Validate if a range exists and is properly formatted."""
+    """验证Excel区域是否存在且格式正确。"""
     try:
         full_path = get_excel_path(filepath)
         range_str = start_cell if not end_cell else f"{start_cell}:{end_cell}"
         result = validate_range_impl(full_path, sheet_name, range_str)
         return result["message"]
     except ValidationError as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error validating range: {e}")
+        logger.error(f"验证区域时出错: {e}")
         raise
 
 @mcp.tool()
@@ -503,11 +503,11 @@ def batch_process_excel_data(
             operations,
             save_intervals
         )
-        return f"Batch processing completed. Original rows: {result['original_row_count']}, Final rows: {result['final_row_count']}"
+        return f"批量处理完成。原始行数: {result['original_row_count']}, 最终行数: {result['final_row_count']}"
     except (ValidationError, DataError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error batch processing data: {e}")
+        logger.error(f"批量处理数据时出错: {e}")
         raise
 
 @mcp.tool()
@@ -545,13 +545,13 @@ def convert_excel_format(
         )
         
         if "output_files" in result:
-            return f"Converted to {output_format.upper()} format: {', '.join(result['output_files'])}"
+            return f"已转换为 {output_format.upper()} 格式: {', '.join(result['output_files'])}"
         else:
-            return f"Converted to {output_format.upper()} format: {result['output_file']}"
+            return f"已转换为 {output_format.upper()} 格式: {result['output_file']}"
     except (ValidationError, DataError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error converting format: {e}")
+        logger.error(f"转换格式时出错: {e}")
         raise
 
 @mcp.tool()
@@ -588,7 +588,7 @@ def analyze_excel_data(
             # 基本统计分析
             numeric_cols = df.select_dtypes(include=[np.number]).columns
             if len(numeric_cols) == 0:
-                return "No numeric columns found for summary analysis"
+                return "没有找到用于汇总分析的数值列"
                 
             summary = df[numeric_cols].describe().to_dict()
             return json.dumps(summary, indent=2)
@@ -597,7 +597,7 @@ def analyze_excel_data(
             # 相关性分析
             numeric_cols = df.select_dtypes(include=[np.number]).columns
             if len(numeric_cols) < 2:
-                return "Need at least 2 numeric columns for correlation analysis"
+                return "相关性分析至少需要2个数值列"
                 
             corr = df[numeric_cols].corr().to_dict()
             return json.dumps(corr, indent=2)
@@ -606,7 +606,7 @@ def analyze_excel_data(
             # 直方图分析 (返回数据的分布情况)
             numeric_cols = df.select_dtypes(include=[np.number]).columns
             if len(numeric_cols) == 0:
-                return "No numeric columns found for histogram analysis"
+                return "没有找到用于直方图分析的数值列"
                 
             histograms = {}
             for col in numeric_cols:
@@ -624,14 +624,14 @@ def analyze_excel_data(
         elif analysis_type == "pivot":
             # 简单数据透视分析
             if len(df.columns) < 2:
-                return "Need at least 2 columns for pivot analysis"
+                return "数据透视分析至少需要2列数据"
                 
             # 找出分类列和数值列
             numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
             category_cols = [c for c in df.columns if c not in numeric_cols]
             
             if not numeric_cols or not category_cols:
-                return "Need both numeric and categorical columns for pivot analysis"
+                return "数据透视分析同时需要数值列和类别列"
                 
             # 使用第一个分类列和第一个数值列创建简单透视表
             pivot = pd.pivot_table(
@@ -643,11 +643,11 @@ def analyze_excel_data(
             
             return json.dumps(pivot, indent=2)
         else:
-            return f"Unsupported analysis type: {analysis_type}"
+            return f"不支持的分析类型: {analysis_type}"
     
     except Exception as e:
-        logger.error(f"Error analyzing data: {e}")
-        return f"Error: {str(e)}"
+        logger.error(f"分析数据时出错: {e}")
+        return f"错误: {str(e)}"
 
 @mcp.tool()
 def batch_apply_excel_formulas(
@@ -666,11 +666,11 @@ def batch_apply_excel_formulas(
         full_path = get_excel_path(filepath)
         from excel_mcp.calculations import batch_apply_formulas
         result = batch_apply_formulas(full_path, sheet_name, formulas)
-        return f"Successfully applied {result['applied_count']} formulas, {result['failed_count']} failed"
+        return f"成功应用了 {result['applied_count']} 个公式，{result['failed_count']} 个失败"
     except (ValidationError, CalculationError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error batch applying formulas: {e}")
+        logger.error(f"批量应用公式时出错: {e}")
         raise
 
 @mcp.tool()
@@ -696,9 +696,9 @@ def apply_array_excel_formula(
         result = apply_array_formula(full_path, sheet_name, start_cell, end_cell, formula)
         return result["message"]
     except (ValidationError, CalculationError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error applying array formula: {e}")
+        logger.error(f"应用数组公式时出错: {e}")
         raise
 
 @mcp.tool()
@@ -727,27 +727,27 @@ def calculate_with_pandas_excel(
             # 对于字典结果（如相关性），格式化输出
             import json
             result_str = json.dumps(result["result"], indent=2)
-            return f"Calculated {operation} on range {range_ref}:\n{result_str}"
+            return f"在范围 {range_ref} 上计算 {operation} 的结果:\n{result_str}"
         else:
             # 对于单个值结果
-            return f"Calculated {operation} on range {range_ref}: {result['result']}"
+            return f"在范围 {range_ref} 上计算 {operation} 的结果: {result['result']}"
     except (ValidationError, CalculationError) as e:
-        return f"Error: {str(e)}"
+        return f"错误: {str(e)}"
     except Exception as e:
-        logger.error(f"Error calculating with pandas: {e}")
+        logger.error(f"使用pandas计算时出错: {e}")
         raise
 
 @mcp.tool()
 def process_excel_from_url(url: str, operation: str, operation_params: Dict[str, Any]) -> str:
-    """Download Excel file from URL, process it with specified operation, and upload back to server.
+    """从URL下载Excel文件，使用指定操作处理，并上传回服务器。
     
     Args:
-        url: URL of the Excel file to download and process
-        operation: Name of the operation to perform (e.g., 'format_range', 'apply_formula')
-        operation_params: Dictionary containing parameters for the specified operation
+        url: 要下载和处理的Excel文件的URL
+        operation: 要执行的操作名称（如'format_range', 'apply_formula'）
+        operation_params: 包含指定操作参数的字典
         
     Returns:
-        Result message with the URL of the processed file
+        带有处理后文件URL的结果消息
     """
     try:
         # 生成临时文件路径
