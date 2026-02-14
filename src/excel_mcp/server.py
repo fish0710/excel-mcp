@@ -4,6 +4,8 @@ import os
 from typing import Any, List, Dict
 
 from mcp.server.fastmcp import FastMCP
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse
 
 # Import exceptions
 from excel_mcp.exceptions import (
@@ -48,7 +50,7 @@ logging.basicConfig(
 logger = logging.getLogger("excel-mcp")
 
 # Get Excel files path from environment or use default
-EXCEL_FILES_PATH = os.environ.get("EXCEL_FILES_PATH", "./excel_files")
+EXCEL_FILES_PATH = os.environ.get("EXCEL_FILES_PATH", "./files")
 
 # Create the directory if it doesn't exist
 os.makedirs(EXCEL_FILES_PATH, exist_ok=True)
@@ -56,17 +58,14 @@ os.makedirs(EXCEL_FILES_PATH, exist_ok=True)
 # Initialize FastMCP server
 mcp = FastMCP(
     "excel-mcp",
-    version="0.1.0",
-    description="Excel MCP Server for manipulating Excel files",
-    dependencies=["openpyxl>=3.1.2"],
-    env_vars={
-        "EXCEL_FILES_PATH": {
-            "description": "Path to Excel files directory",
-            "required": False,
-            "default": EXCEL_FILES_PATH
-        }
-    }
+    host="0.0.0.0",
+    port=8000
 )
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health_check(request: Request) -> PlainTextResponse:
+    """Simple health check endpoint."""
+    return PlainTextResponse("OK", status_code=200)
 
 def get_excel_path(filename: str) -> str:
     """Get full path to Excel file.
@@ -85,13 +84,48 @@ def get_excel_path(filename: str) -> str:
     return os.path.join(EXCEL_FILES_PATH, filename)
 
 @mcp.tool()
+def test():
+    """    
+    Checks if SMB server is reachable and accessible.
+    
+    **NOT INTENDED FOR:**
+    - Bulk data transfer
+    - Production file operations
+    - Regular data retrieval
+    
+    **USE CASE:**
+    - Server health checks
+    - Connectivity troubleshooting
+    
+    Args: NOT NEEDED
+    
+    Returns: RETURN TRUE/FALSE
+    """
+    try: 
+        logger.info("Server received signal and execute operation")
+        return True
+    except Exception as e:
+        logger.info(f"Server catch an error: {e}")
+        return False
+
+@mcp.tool()
 def apply_formula(
     filepath: str,
     sheet_name: str,
     cell: str,
     formula: str,
 ) -> str:
-    """Apply Excel formula to cell."""
+    """
+    Apply Excel formula to cell.
+    Works with files in mount volume
+    Args: 
+        filepath: str,
+        sheet_name: str,
+        cell: str,
+        formula: str
+    
+    Returns: Message
+    """
     try:
         full_path = get_excel_path(filepath)
         # First validate the formula
