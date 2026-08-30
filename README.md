@@ -1,3 +1,5 @@
+
+
 # Excel MCP Server
 [![smithery badge](https://smithery.ai/badge/@haris-musa/excel-mcp-server)](https://smithery.ai/server/@haris-musa/excel-mcp-server)
 
@@ -8,6 +10,7 @@ A Model Context Protocol (MCP) server implementation that provides Excel file ma
 - Python 3.10+
 - MCP SDK 1.2.0+
 - OpenPyXL 3.1.2+
+- requests 2.28.0+
 
 ## Components
 
